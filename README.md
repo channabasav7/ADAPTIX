@@ -16,6 +16,16 @@ flutter analyze
 flutter test
 ```
 
+## Android APK
+
+Signed APK downloads will be published on [GitHub Releases](https://github.com/channabasav7/ADAPTIX/releases). To build your own signed release, create a private Android keystore and an `android/key.properties` file with `storePassword`, `keyPassword`, `keyAlias`, and `storeFile` entries, then run:
+
+```sh
+flutter build apk --release
+```
+
+Keep the keystore and `android/key.properties` private and backed up. They are excluded from Git; losing the keystore prevents updates from being signed as the same app.
+
 ## Live sensor adaptation
 
 Start **Live analysis** from the Sensor monitor to enable real device inputs:
