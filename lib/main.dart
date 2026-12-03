@@ -15,7 +15,6 @@ import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vad_plus/vad_plus.dart';
 import 'package:vibration/vibration.dart';
 
 export 'models/context_models.dart';
@@ -31,6 +30,7 @@ import 'screens/scenario_lab_screen.dart';
 import 'screens/sensor_monitor_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/timeline_screen.dart';
+import 'services/vad_implementation.dart';
 import 'widgets/brand_widgets.dart';
 import 'widgets/walkthrough_dialog.dart';
 
@@ -1416,8 +1416,9 @@ class _ContextOsAppState extends State<ContextOsApp>
 
   Future<void> _enableLiveAnalysis() async {
     final mobile =
-        defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     locationGranted = false;
     sensorsGranted = false;
     locationServiceEnabled = false;

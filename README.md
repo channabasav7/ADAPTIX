@@ -26,6 +26,17 @@ flutter build apk --release
 
 Keep the keystore and `android/key.properties` private and backed up. They are excluded from Git; losing the keystore prevents updates from being signed as the same app.
 
+## Firebase Hosting
+
+Build and deploy the browser app and the APK download page to the configured Firebase project:
+
+```sh
+flutter build web --release --no-tree-shake-icons
+firebase deploy --only hosting
+```
+
+The web app is served at `/`; the Android APK download page is at `/download`. Voice activity detection and device-specific sensor controls are not available in a browser.
+
 ## Live sensor adaptation
 
 Start **Live analysis** from the Sensor monitor to enable real device inputs:

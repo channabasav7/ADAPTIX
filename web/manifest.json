@@ -1,11 +1,11 @@
 {
-    "name": "contextos_flutter",
-    "short_name": "contextos_flutter",
+    "name": "Adaptix",
+    "short_name": "Adaptix",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F3F0E8",
     "theme_color": "#A64B34",
-    "description": "A new Flutter project.",
+    "description": "Adaptix helps you understand device context and adaptive policies.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
