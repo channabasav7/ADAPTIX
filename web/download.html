@@ -69,14 +69,19 @@
     }
     .demo h2 { margin: 0 0 8px; font-size: 1.4rem; }
     .demo p { color: #625e56; line-height: 1.6; }
-    .demo video {
-      display: block;
+    .video-frame {
       width: 100%;
       aspect-ratio: 9 / 16;
       margin-top: 18px;
+      overflow: hidden;
       border: 8px solid #25231f;
       border-radius: 30px;
       background: #25231f;
+    }
+    .demo video {
+      display: block;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
       object-position: center;
     }
@@ -132,11 +137,13 @@
       <section class="demo" aria-labelledby="demo-heading">
         <h2 id="demo-heading">See Adaptix in action</h2>
         <p>Watch a short video to see how Adaptix works.</p>
-        <video controls playsinline preload="metadata">
-          <source src="/adaptix-demo.mp4" type="video/mp4">
-          Your browser does not support MP4 video playback.
-          <a href="/adaptix-demo.mp4">Download the Adaptix demo video</a>.
-        </video>
+        <div class="video-frame">
+          <video controls playsinline preload="metadata">
+            <source src="/adaptix-demo.mp4" type="video/mp4">
+            Your browser does not support MP4 video playback.
+            <a href="/adaptix-demo.mp4">Download the Adaptix demo video</a>.
+          </video>
+        </div>
       </section>
 
       <section class="choices" aria-label="Choose how to use Adaptix">
