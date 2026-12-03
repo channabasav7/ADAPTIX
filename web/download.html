@@ -24,10 +24,17 @@
       place-items: center;
     }
     main {
-      width: min(100%, 900px);
+      width: min(100%, 1120px);
       padding: clamp(24px, 5vw, 52px);
       border: 1px solid #d8d1c5;
       background: #fffdf8;
+    }
+    .content {
+      display: grid;
+      grid-template-columns: minmax(240px, .75fr) minmax(0, 1.25fr);
+      align-items: center;
+      gap: clamp(24px, 5vw, 56px);
+      margin-top: 30px;
     }
     .eyebrow {
       color: #a64b34;
@@ -45,9 +52,8 @@
     .intro { max-width: 620px; color: #625e56; }
     .choices {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 1fr;
       gap: 16px;
-      margin-top: 30px;
     }
     .choice {
       padding: clamp(20px, 4vw, 32px);
@@ -58,19 +64,20 @@
     .choice h2 { margin: 8px 0; font-size: 1.25rem; }
     .choice p { color: #625e56; }
     .demo {
-      margin-top: 28px;
-      padding: clamp(20px, 4vw, 32px);
-      border: 1px solid #d8d1c5;
-      background: #f8f6f0;
+      width: min(100%, 340px);
+      justify-self: center;
     }
     .demo h2 { margin: 0 0 8px; font-size: 1.4rem; }
     .demo p { color: #625e56; line-height: 1.6; }
     .demo video {
       display: block;
       width: 100%;
-      max-height: 520px;
+      aspect-ratio: 9 / 16;
       margin-top: 18px;
+      border: 8px solid #25231f;
+      border-radius: 30px;
       background: #25231f;
+      object-fit: contain;
     }
     .badge {
       color: #a64b34;
@@ -108,7 +115,8 @@
     .qr p { margin: 0; font-size: .9rem; }
     .note { margin: 22px 0 0; color: #625e56; font-size: .9rem; }
     @media (max-width: 640px) {
-      .choices { grid-template-columns: 1fr; }
+      .content { grid-template-columns: 1fr; }
+      .demo { width: min(100%, 300px); }
       .qr { display: none; }
     }
   </style>
@@ -119,35 +127,37 @@
     <h1>Choose your Adaptix experience.</h1>
     <p class="intro">For the most complete experience, use Adaptix on an Android phone. Choose the browser app for a quick look or if you’re using a computer or iPhone.</p>
 
-    <section class="choices" aria-label="Choose how to use Adaptix">
-      <article class="choice recommended">
-        <span class="badge">Recommended · Android phone</span>
-        <h2>Use Adaptix on your phone</h2>
-        <p>The Android app can use supported phone sensors and features for live context analysis.</p>
-        <a class="button" href="https://github.com/channabasav7/ADAPTIX/releases/latest/download/app-release.apk">Download Android app</a>
-        <div class="qr">
-          <img src="/download-apk-qr.svg" width="124" height="124" alt="QR code that opens the Adaptix Android APK download">
-          <p>On a computer? Scan this code with your Android phone’s camera to open the APK download.</p>
-        </div>
-      </article>
+    <div class="content">
+      <section class="demo" aria-labelledby="demo-heading">
+        <h2 id="demo-heading">See Adaptix in action</h2>
+        <p>Watch a short video to see how Adaptix works.</p>
+        <video controls playsinline preload="metadata">
+          <source src="/adaptix-demo.mp4" type="video/mp4">
+          Your browser does not support MP4 video playback.
+          <a href="/adaptix-demo.mp4">Download the Adaptix demo video</a>.
+        </video>
+      </section>
 
-      <article class="choice">
-        <span class="badge">Browser · Computer or iPhone</span>
-        <h2>Open the web app</h2>
-        <p>Explore Adaptix in your browser. Voice detection and some device-specific sensor controls are only available in the Android app.</p>
-        <a class="button" href="/">Open the web app</a>
-      </article>
-    </section>
+      <section class="choices" aria-label="Choose how to use Adaptix">
+        <article class="choice recommended">
+          <span class="badge">Recommended · Android phone</span>
+          <h2>Use Adaptix on your phone</h2>
+          <p>The Android app can use supported phone sensors and features for live context analysis.</p>
+          <a class="button" href="https://github.com/channabasav7/ADAPTIX/releases/latest/download/app-release.apk">Download Android app</a>
+          <div class="qr">
+            <img src="/download-apk-qr.svg" width="124" height="124" alt="QR code that opens the Adaptix Android APK download">
+            <p>On a computer? Scan this code with your Android phone’s camera to open the APK download.</p>
+          </div>
+        </article>
 
-    <section class="demo" aria-labelledby="demo-heading">
-      <h2 id="demo-heading">See Adaptix in action</h2>
-      <p>Watch a short video to see how Adaptix works.</p>
-      <video controls playsinline preload="metadata">
-        <source src="/adaptix-demo.mp4" type="video/mp4">
-        Your browser does not support MP4 video playback.
-        <a href="/adaptix-demo.mp4">Download the Adaptix demo video</a>.
-      </video>
-    </section>
+        <article class="choice">
+          <span class="badge">Browser · Computer or iPhone</span>
+          <h2>Open the web app</h2>
+          <p>Explore Adaptix in your browser. Voice detection and some device-specific sensor controls are only available in the Android app.</p>
+          <a class="button" href="/">Open the web app</a>
+        </article>
+      </section>
+    </div>
 
     <p class="note">Android may ask you to allow your browser to install apps from this source. Only install the APK from the official Adaptix release.</p>
   </main>
