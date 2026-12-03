@@ -268,6 +268,46 @@ class ActivityClassifier {
   }
 }
 
+class BatteryResponse {
+  const BatteryResponse({
+    required this.lowBattery,
+    required this.brightnessTarget,
+    required this.allowAutomaticFlashlight,
+    required this.allowNoiseVolumeBoost,
+  });
+
+  final bool lowBattery;
+  final double? brightnessTarget;
+  final bool allowAutomaticFlashlight;
+  final bool allowNoiseVolumeBoost;
+}
+
+BatteryResponse batteryResponseFor({
+  required int batteryLevel,
+  required int batteryThreshold,
+  required double ambientLightLux,
+  required bool lightSensorAvailable,
+}) {
+  final lowBattery = batteryLevel <= batteryThreshold;
+  final double? brightnessTarget;
+  if (lowBattery) {
+    brightnessTarget = lightSensorAvailable && ambientLightLux < 50
+        ? 0.22
+        : 0.38;
+  } else if (lightSensorAvailable) {
+    brightnessTarget = 0.18 + (ambientLightLux / 1000).clamp(0, 1) * 0.82;
+  } else {
+    brightnessTarget = null;
+  }
+
+  return BatteryResponse(
+    lowBattery: lowBattery,
+    brightnessTarget: brightnessTarget,
+    allowAutomaticFlashlight: !lowBattery,
+    allowNoiseVolumeBoost: !lowBattery,
+  );
+}
+
 Duration motionSamplingPeriodForBattery({
   required int batteryLevel,
   required int batteryThreshold,

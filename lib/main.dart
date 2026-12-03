@@ -198,6 +198,8 @@ class _ContextOsAppState extends State<ContextOsApp>
   Timer? _scheduleTimer;
   DateTime? _lastAnalyticsSample;
   bool _loudEnvironment = false;
+  bool _noiseVolumeBoostActive = false;
+  bool _lowBatteryBrightnessApplied = false;
   bool _scheduledModeActive = false;
   bool _emergencyCallInProgress = false;
   bool _androidBackgroundSessionEnabled = false;
@@ -641,7 +643,9 @@ class _ContextOsAppState extends State<ContextOsApp>
     if (mode == 'baseline' && defaultTargetPlatform == TargetPlatform.android) {
       try {
         await _sensorChannel.invokeMethod<int>('restoreVolumes');
+        _noiseVolumeBoostActive = false;
         await _sensorChannel.invokeMethod<bool>('resetSystemAdaptation');
+        _lowBatteryBrightnessApplied = false;
         if (_flashlightActive) await _setFlashlight(false);
       } on PlatformException catch (error) {
         setState(
@@ -1594,8 +1598,15 @@ class _ContextOsAppState extends State<ContextOsApp>
           lightSensorAvailable = (snapshot['hasLightSensor'] as bool?) ?? false;
           hasLightReading = (snapshot['hasLightReading'] as bool?) ?? false;
         }
+        final batteryResponse = batteryResponseFor(
+          batteryLevel: liveBattery,
+          batteryThreshold: userSettings.batteryThreshold,
+          ambientLightLux: light,
+          lightSensorAvailable: lightSensorAvailable,
+        );
         if (!baselineEvaluation &&
             userSettings.automaticFlashlightEnabled &&
+            batteryResponse.allowAutomaticFlashlight &&
             lightSensorAvailable &&
             hasLightReading) {
           final shouldEnable = _flashlightActive ? light <= 3 : light <= 1;
@@ -1612,26 +1623,32 @@ class _ContextOsAppState extends State<ContextOsApp>
         } else if (_flashlightActive) {
           await _setFlashlight(false);
         }
-        if (lightSensorAvailable) {
-          lightTarget = liveBattery <= userSettings.batteryThreshold
-              ? (light < 50 ? 0.22 : 0.38)
-              : (0.18 + (light / 1000).clamp(0, 1) * 0.82);
+        if (batteryResponse.brightnessTarget != null) {
+          lightTarget = batteryResponse.brightnessTarget!;
         }
-        if (!baselineEvaluation && loud) {
+        if (!baselineEvaluation &&
+            batteryResponse.allowNoiseVolumeBoost &&
+            loud) {
           actualVolume =
               await _sensorChannel.invokeMethod<int>('setVolume', {
                 'value': noiseTarget,
               }) ??
               noiseTarget;
-        } else if (!baselineEvaluation && _loudEnvironment) {
+          _noiseVolumeBoostActive = true;
+        } else if (!baselineEvaluation && _noiseVolumeBoostActive) {
           actualVolume =
               await _sensorChannel.invokeMethod<int>('restoreVolumes') ??
               adaptiveVolume;
+          _noiseVolumeBoostActive = false;
         }
-        if (!baselineEvaluation && lightSensorAvailable) {
+        if (!baselineEvaluation && batteryResponse.brightnessTarget != null) {
           await _sensorChannel.invokeMethod<bool>('setBrightness', {
             'value': lightTarget,
           });
+          _lowBatteryBrightnessApplied = batteryResponse.lowBattery;
+        } else if (!baselineEvaluation && _lowBatteryBrightnessApplied) {
+          await _sensorChannel.invokeMethod<bool>('resetSystemAdaptation');
+          _lowBatteryBrightnessApplied = false;
         }
       }
 
@@ -1698,7 +1715,9 @@ class _ContextOsAppState extends State<ContextOsApp>
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
         await _sensorChannel.invokeMethod<int>('restoreVolumes');
+        _noiseVolumeBoostActive = false;
         await _sensorChannel.invokeMethod<bool>('resetSystemAdaptation');
+        _lowBatteryBrightnessApplied = false;
       }
     } on PlatformException catch (error) {
       cleanupFeedback =

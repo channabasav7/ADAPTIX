@@ -43,6 +43,7 @@ Start **Live analysis** from the Sensor monitor to enable real device inputs:
 
 - Battery level, network state, GPS speed (mobile), and accelerometer readings classify context.
 - Motion sampling is requested at 5 Hz normally and reduced to 1 Hz at or below the configured low-battery threshold. The live context classifier uses motion and speed independently of battery state; battery and network remain separate policy inputs.
+- On Android, low battery also dims Adaptix's app window, turns off its optional automatic flashlight, and suppresses noise-triggered volume boosts. Brightness returns to ambient-light adaptation (or the system default without a light sensor) after the battery recovers. Notification batching and background-work changes are recommendations only; Android does not let Adaptix silence or defer other apps' notifications. Selected priority alerts remain separately configured.
 - Android and iOS use on-device voice activity detection while live analysis is active; speech is not transcribed and audio is not saved. Windows continues to show a microphone-level estimate without voice classification.
 - Ambient level is smoothed and can be offset against a reference sound meter. A phone microphone is not a calibrated sound-level meter, so the result remains approximate and is not certified dB(A).
 - On Android, a noisy environment can raise media and notification stream volume within the configured limit. Original volumes and app brightness are restored when analysis stops or the app is backgrounded.

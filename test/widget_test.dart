@@ -181,6 +181,38 @@ void main() {
     );
   });
 
+  test('low battery dims the app and disables optional power use', () {
+    final response = batteryResponseFor(
+      batteryLevel: 25,
+      batteryThreshold: 25,
+      ambientLightLux: 20,
+      lightSensorAvailable: true,
+    );
+
+    expect(response.lowBattery, isTrue);
+    expect(response.brightnessTarget, closeTo(0.22, 0.001));
+    expect(response.allowAutomaticFlashlight, isFalse);
+    expect(response.allowNoiseVolumeBoost, isFalse);
+
+    final withoutLightSensor = batteryResponseFor(
+      batteryLevel: 10,
+      batteryThreshold: 25,
+      ambientLightLux: 0,
+      lightSensorAvailable: false,
+    );
+    expect(withoutLightSensor.brightnessTarget, closeTo(0.38, 0.001));
+
+    final recovered = batteryResponseFor(
+      batteryLevel: 26,
+      batteryThreshold: 25,
+      ambientLightLux: 20,
+      lightSensorAvailable: true,
+    );
+    expect(recovered.lowBattery, isFalse);
+    expect(recovered.allowAutomaticFlashlight, isTrue);
+    expect(recovered.allowNoiseVolumeBoost, isTrue);
+  });
+
   test('custom scenarios can be persisted and restored', () {
     const scenario = Scenario(
       'custom_test',
