@@ -63,6 +63,16 @@
     .choice.recommended { border-top: 4px solid #a64b34; }
     .choice h2 { margin: 8px 0; font-size: 1.25rem; }
     .choice p { color: #625e56; }
+    .security-note {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-left: 4px solid #a64b34;
+      background: #fff3ec;
+      color: #5f3328;
+      line-height: 1.55;
+    }
+    .security-note p { margin: 0; }
+    .security-note a { color: inherit; font-weight: 650; }
     .demo {
       width: min(100%, 340px);
       justify-self: center;
@@ -151,6 +161,9 @@
           <span class="badge">Recommended · Android phone</span>
           <h2>Use Adaptix on your phone</h2>
           <p>The Android app can use supported phone sensors and features for live context analysis.</p>
+          <div class="security-note" role="note">
+            <p><strong>Security notice:</strong> Google Play Protect may block apps installed from outside Google Play. Keep it enabled. If it blocks Adaptix, cancel the installation and <a href="https://support.google.com/googleplay/answer/2812853?hl=en#financial_fraud_prevention">read Google’s Play Protect guidance</a>.</p>
+          </div>
           <a class="button" href="https://github.com/channabasav7/ADAPTIX/releases/latest/download/app-release.apk">Download Android app</a>
           <div class="qr">
             <img src="/download-apk-qr.svg" width="124" height="124" alt="QR code that opens the Adaptix Android APK download">
@@ -167,7 +180,7 @@
       </section>
     </div>
 
-    <p class="note">Android may ask you to allow your browser to install apps from this source. Only install the APK from the official Adaptix release.</p>
+    <p class="note">You can use the browser app without installing an APK. Android users should install the APK only if Play Protect allows it.</p>
   </main>
 </body>
 </html>
