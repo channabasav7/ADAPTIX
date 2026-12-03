@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#a64b34">
-  <meta name="description" content="Get Adaptix for Android or open the Adaptix web app.">
+  <meta name="description" content="Choose the best way to use Adaptix on Android or in your browser.">
   <title>Get Adaptix</title>
   <style>
     :root {
@@ -12,43 +12,119 @@
       font-family: system-ui, sans-serif;
       background: #f3f0e8;
       color: #25231f;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
     }
+    * { box-sizing: border-box; }
     body {
-      box-sizing: border-box;
       display: grid;
       min-height: 100vh;
       margin: 0;
-      padding: 24px;
+      padding: 28px 18px;
       place-items: center;
     }
     main {
-      box-sizing: border-box;
-      width: min(100%, 560px);
-      padding: clamp(24px, 6vw, 48px);
+      width: min(100%, 900px);
+      padding: clamp(24px, 5vw, 52px);
       border: 1px solid #d8d1c5;
       background: #fffdf8;
     }
-    h1 { margin-top: 0; font-family: Georgia, serif; font-size: 2.5rem; }
-    p { line-height: 1.6; }
-    a.button {
+    .eyebrow {
+      color: #a64b34;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+    }
+    h1 {
+      margin: 12px 0;
+      font-family: Georgia, serif;
+      font-size: clamp(2.2rem, 6vw, 3.5rem);
+      line-height: 1.05;
+    }
+    .intro, .choice p, .note { line-height: 1.6; }
+    .intro { max-width: 620px; color: #625e56; }
+    .choices {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 30px;
+    }
+    .choice {
+      padding: clamp(20px, 4vw, 32px);
+      border: 1px solid #d8d1c5;
+      background: #f8f6f0;
+    }
+    .choice.recommended { border-top: 4px solid #a64b34; }
+    .choice h2 { margin: 8px 0; font-size: 1.25rem; }
+    .choice p { color: #625e56; }
+    .badge {
+      color: #a64b34;
+      font-size: .75rem;
+      font-weight: 750;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .button {
       display: inline-block;
-      margin: 12px 12px 0 0;
+      margin-top: 10px;
       padding: 12px 18px;
       background: #25231f;
       color: #fffdf8;
+      font-weight: 650;
       text-decoration: none;
     }
-    a.secondary { background: transparent; color: #25231f; outline: 1px solid #25231f; }
+    .button:hover { background: #a64b34; }
+    .qr {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid #d8d1c5;
+    }
+    .qr img {
+      width: 124px;
+      height: 124px;
+      padding: 6px;
+      border: 1px solid #d8d1c5;
+      background: white;
+      image-rendering: pixelated;
+    }
+    .qr p { margin: 0; font-size: .9rem; }
+    .note { margin: 22px 0 0; color: #625e56; font-size: .9rem; }
+    @media (max-width: 640px) {
+      .choices { grid-template-columns: 1fr; }
+      .qr { display: none; }
+    }
   </style>
 </head>
 <body>
   <main>
-    <p>ADAPTIX · DEVICE CONTEXT</p>
-    <h1>Choose how to use Adaptix.</h1>
-    <p>Open the browser version or download the Android app from the latest GitHub release.</p>
-    <a class="button" href="/">Open the web app</a>
-    <a class="button secondary" href="https://github.com/channabasav7/ADAPTIX/releases/latest">Get Android APK</a>
-    <p>Android may ask you to allow your browser to install apps from this source.</p>
+    <p class="eyebrow">ADAPTIX · DEVICE CONTEXT</p>
+    <h1>Choose your Adaptix experience.</h1>
+    <p class="intro">For the most complete experience, use Adaptix on an Android phone. Choose the browser app for a quick look or if you’re using a computer or iPhone.</p>
+
+    <section class="choices" aria-label="Choose how to use Adaptix">
+      <article class="choice recommended">
+        <span class="badge">Recommended · Android phone</span>
+        <h2>Use Adaptix on your phone</h2>
+        <p>The Android app can use supported phone sensors and features for live context analysis.</p>
+        <a class="button" href="https://github.com/channabasav7/ADAPTIX/releases/latest/download/app-release.apk">Download Android app</a>
+        <div class="qr">
+          <img src="/download-apk-qr.svg" width="124" height="124" alt="QR code that opens the Adaptix Android APK download">
+          <p>On a computer? Scan this code with your Android phone’s camera to open the APK download.</p>
+        </div>
+      </article>
+
+      <article class="choice">
+        <span class="badge">Browser · Computer or iPhone</span>
+        <h2>Open the web app</h2>
+        <p>Explore Adaptix in your browser. Voice detection and some device-specific sensor controls are only available in the Android app.</p>
+        <a class="button" href="/">Open the web app</a>
+      </article>
+    </section>
+
+    <p class="note">Android may ask you to allow your browser to install apps from this source. Only install the APK from the official Adaptix release.</p>
   </main>
 </body>
 </html>
