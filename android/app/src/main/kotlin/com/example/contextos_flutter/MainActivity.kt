@@ -14,10 +14,7 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.Build
 import android.content.Intent
-import android.net.Uri
-import android.provider.ContactsContract
 import android.provider.Settings
-import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -26,7 +23,6 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
     companion object {
         private const val CHANNEL = "contextos/sensors"
         private const val PRIORITY_CHANNEL = "contextos/priority"
-        private const val EMERGENCY_CALL_CHANNEL = "contextos/emergency_call"
         private const val PRIORITY_PREFERENCES = "contextos_priority"
         private const val PRIORITY_LISTENER_CLASS =
             "com.example.contextos_flutter.PriorityNotificationListener"
@@ -41,12 +37,6 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
     private var originalMusicVolume: Int? = null
     private var originalNotificationVolume: Int? = null
     private var watchBleController: WatchBleController? = null
-    private var pendingContactPick: MethodChannel.Result? = null
-    private val contactPicker = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        completeContactPick(result.resultCode, result.data)
-    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -221,7 +211,6 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
             PRIORITY_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "pickContact" -> pickContact(result)
                 "listApps" -> result.success(listApps())
                 "isDemoBuild" -> result.success(isDemoBuild())
                 "notificationAccessEnabled" ->
@@ -247,7 +236,6 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
                     }
                 }
                 "syncPrioritySelections" -> {
-                    val contactNames = call.argument<List<String>>("contactNames").orEmpty()
                     val appPackages = call.argument<List<String>>("appPackages").orEmpty()
                     val target = (call.argument<Number>("targetVolume")?.toInt() ?: 85)
                         .coerceIn(50, 100)
@@ -255,7 +243,7 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
                         PRIORITY_PREFERENCES,
                         Context.MODE_PRIVATE,
                     ).edit()
-                        .putStringSet("contactNames", contactNames.toSet())
+                        .remove("contactNames")
                         .putStringSet("appPackages", appPackages.toSet())
                         .putInt("targetVolume", target)
                         .apply()
@@ -263,86 +251,6 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
                 }
                 else -> result.notImplemented()
             }
-        }
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            EMERGENCY_CALL_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "openDialer" -> {
-                    val phoneNumber = call.argument<String>("phoneNumber")?.trim()
-                    if (phoneNumber.isNullOrEmpty()) {
-                        result.error("INVALID_PHONE_NUMBER", "A phone number is required.", null)
-                        return@setMethodCallHandler
-                    }
-                    try {
-                        startActivity(
-                            Intent(
-                                Intent.ACTION_DIAL,
-                                Uri.fromParts("tel", phoneNumber, null),
-                            ),
-                        )
-                        result.success(true)
-                    } catch (error: ActivityNotFoundException) {
-                        result.error("DIALER_UNAVAILABLE", error.localizedMessage, null)
-                    } catch (error: SecurityException) {
-                        result.error("DIALER_UNAVAILABLE", error.localizedMessage, null)
-                    }
-                }
-                else -> result.notImplemented()
-            }
-        }
-    }
-
-    private fun completeContactPick(resultCode: Int, data: Intent?) {
-        val pending = pendingContactPick ?: return
-        pendingContactPick = null
-        if (resultCode != RESULT_OK || data?.data == null) {
-            pending.success(null)
-            return
-        }
-
-        val uri = data.data ?: run {
-            pending.success(null)
-            return
-        }
-        try {
-            contentResolver.query(
-                uri,
-                arrayOf(
-                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
-                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                    ContactsContract.CommonDataKinds.Phone.NUMBER,
-                ),
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                if (!cursor.moveToFirst()) {
-                    pending.success(null)
-                    return
-                }
-                val id = cursor.getString(
-                    cursor.getColumnIndexOrThrow(
-                        ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
-                    ),
-                ).orEmpty()
-                val name = cursor.getString(
-                    cursor.getColumnIndexOrThrow(
-                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                    ),
-                )?.trim().orEmpty()
-                val number = cursor.getString(
-                    cursor.getColumnIndexOrThrow(
-                        ContactsContract.CommonDataKinds.Phone.NUMBER,
-                    ),
-                )?.trim().orEmpty()
-                pending.success(
-                    mapOf("id" to id, "name" to name, "phoneNumber" to number),
-                )
-            } ?: pending.success(null)
-        } catch (error: SecurityException) {
-            pending.error("CONTACT_PICK_FAILED", error.localizedMessage, null)
         }
     }
 
@@ -465,25 +373,6 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
         return applicationInfo.metaData
             ?.getBoolean("io.github.channabasav7.adaptix.DEMO_MODE", false)
             ?: false
-    }
-
-    private fun pickContact(result: MethodChannel.Result) {
-        if (pendingContactPick != null) {
-            result.error("CONTACT_PICK_IN_PROGRESS", "A contact picker is already open.", null)
-            return
-        }
-        pendingContactPick = result
-        try {
-            contactPicker.launch(
-                Intent(
-                    Intent.ACTION_PICK,
-                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                ),
-            )
-        } catch (error: ActivityNotFoundException) {
-            pendingContactPick = null
-            result.error("CONTACT_PICKER_UNAVAILABLE", error.localizedMessage, null)
-        }
     }
 
 }

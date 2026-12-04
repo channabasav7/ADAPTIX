@@ -238,26 +238,28 @@ void main() {
     expect(restored.noiseCalibrationOffset, 123.5);
   });
 
-  test('priority contact and app selections survive settings persistence', () {
+  test('priority app selections survive settings persistence', () {
     final settings = UserSettings()
-      ..priorityContactNames = ['Alex Example']
       ..priorityAppPackages = ['com.example.mail']
       ..priorityVolumeTarget = 92;
     final restored = UserSettings()..updateFromJson(settings.toJson());
-    expect(restored.priorityContactNames, ['Alex Example']);
     expect(restored.priorityAppPackages, ['com.example.mail']);
     expect(restored.priorityVolumeTarget, 92);
   });
 
-  test('emergency contact details survive settings persistence', () {
+  test('legacy contact data is discarded from persisted settings', () {
     final settings = UserSettings()
-      ..emergencyContactId = 'contact-2'
-      ..emergencyContactName = 'Alex'
-      ..emergencyPhoneNumber = '+15551234567';
-    final restored = UserSettings()..updateFromJson(settings.toJson());
-    expect(restored.emergencyContactId, 'contact-2');
-    expect(restored.emergencyContactName, 'Alex');
-    expect(restored.emergencyPhoneNumber, '+15551234567');
+      ..updateFromJson({
+        'priorityContactNames': ['Alex Example'],
+        'emergencyContactId': 'contact-2',
+        'emergencyContactName': 'Alex',
+        'emergencyPhoneNumber': '+15551234567',
+      });
+    final savedSettings = settings.toJson();
+    expect(savedSettings.containsKey('priorityContactNames'), isFalse);
+    expect(savedSettings.containsKey('emergencyContactId'), isFalse);
+    expect(savedSettings.containsKey('emergencyContactName'), isFalse);
+    expect(savedSettings.containsKey('emergencyPhoneNumber'), isFalse);
   });
 
   test('automatic flashlight preference survives settings persistence', () {

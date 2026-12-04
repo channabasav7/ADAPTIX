@@ -113,7 +113,7 @@ class _TimelineViewState extends State<TimelineView> {
       builder: (context) => AlertDialog(
         title: const Text('Delete local data?'),
         content: const Text(
-          'This removes event history, analytics, custom scenarios, learned corrections, and selected priority contacts and apps from this device.',
+          'This removes event history, analytics, custom scenarios, learned corrections, and selected priority apps from this device.',
         ),
         actions: [
           TextButton(

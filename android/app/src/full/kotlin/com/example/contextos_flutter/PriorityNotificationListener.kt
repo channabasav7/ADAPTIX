@@ -1,14 +1,11 @@
 package com.example.contextos_flutter
 
-import android.app.Notification
 import android.content.ComponentName
 import android.media.AudioManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import java.util.Locale
 
 class PriorityNotificationListener : NotificationListenerService() {
     companion object {
@@ -35,28 +32,8 @@ class PriorityNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
         val selectedApps = preferences.getStringSet("appPackages", emptySet()).orEmpty()
-        val isSelectedApp = sbn.packageName in selectedApps
-        val selectedNames = if (sbn.notification.category == Notification.CATEGORY_CALL) {
-            preferences.getStringSet("contactNames", emptySet())
-                .orEmpty()
-                .map { it.trim().lowercase(Locale.ROOT) }
-                .filter(String::isNotEmpty)
-        } else {
-            emptySet()
-        }
-        val isSelectedContact = sbn.notification.category == Notification.CATEGORY_CALL &&
-            notificationText(sbn.notification).any { text ->
-                selectedNames.any { name ->
-                    name.length >= 3 && text.contains(name, ignoreCase = true)
-                }
-            }
-
-        when {
-            isSelectedContact -> raiseStream(
-                AudioManager.STREAM_RING,
-                preferences.getInt("targetVolume", 85),
-            )
-            isSelectedApp -> raiseStream(
+        if (sbn.packageName in selectedApps) {
+            raiseStream(
                 AudioManager.STREAM_NOTIFICATION,
                 preferences.getInt("targetVolume", 85),
             )
@@ -91,24 +68,4 @@ class PriorityNotificationListener : NotificationListenerService() {
         }
     }
 
-    private fun notificationText(notification: Notification): List<String> {
-        val extras = notification.extras ?: return emptyList()
-        val texts = mutableListOf<String>()
-        listOf(
-            Notification.EXTRA_TITLE,
-            Notification.EXTRA_TEXT,
-            Notification.EXTRA_BIG_TEXT,
-            Notification.EXTRA_SUB_TEXT,
-        ).forEach { key ->
-            extras.getCharSequence(key)?.toString()?.let(texts::add)
-        }
-        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-            ?.forEach { texts.add(it.toString()) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            extras.getParcelableArrayList<android.app.Person>(Notification.EXTRA_PEOPLE_LIST)
-                ?.mapNotNull { it.name?.toString() }
-                ?.let(texts::addAll)
-        }
-        return texts.map { it.lowercase(Locale.ROOT) }
-    }
 }
