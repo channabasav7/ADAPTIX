@@ -238,28 +238,21 @@ void main() {
     expect(restored.noiseCalibrationOffset, 123.5);
   });
 
-  test('priority app selections survive settings persistence', () {
+  test('contact and priority settings survive persistence', () {
     final settings = UserSettings()
+      ..priorityContactNames = ['Alex Example']
       ..priorityAppPackages = ['com.example.mail']
-      ..priorityVolumeTarget = 92;
+      ..priorityVolumeTarget = 92
+      ..emergencyContactId = 'contact-2'
+      ..emergencyContactName = 'Alex'
+      ..emergencyPhoneNumber = '+15551234567';
     final restored = UserSettings()..updateFromJson(settings.toJson());
+    expect(restored.priorityContactNames, ['Alex Example']);
     expect(restored.priorityAppPackages, ['com.example.mail']);
     expect(restored.priorityVolumeTarget, 92);
-  });
-
-  test('legacy contact data is discarded from persisted settings', () {
-    final settings = UserSettings()
-      ..updateFromJson({
-        'priorityContactNames': ['Alex Example'],
-        'emergencyContactId': 'contact-2',
-        'emergencyContactName': 'Alex',
-        'emergencyPhoneNumber': '+15551234567',
-      });
-    final savedSettings = settings.toJson();
-    expect(savedSettings.containsKey('priorityContactNames'), isFalse);
-    expect(savedSettings.containsKey('emergencyContactId'), isFalse);
-    expect(savedSettings.containsKey('emergencyContactName'), isFalse);
-    expect(savedSettings.containsKey('emergencyPhoneNumber'), isFalse);
+    expect(restored.emergencyContactId, 'contact-2');
+    expect(restored.emergencyContactName, 'Alex');
+    expect(restored.emergencyPhoneNumber, '+15551234567');
   });
 
   test('automatic flashlight preference survives settings persistence', () {
@@ -328,6 +321,9 @@ void main() {
     expect(find.text('Settings & data'), findsOneWidget);
     expect(find.text('CUSTOM RULES'), findsOneWidget);
     expect(find.text('Privacy & local data'), findsOneWidget);
+    expect(find.text('Low heart-rate dialer'), findsOneWidget);
+    expect(find.text('Priority contacts and apps'), findsOneWidget);
+    expect(find.text('Manage notification access'), findsOneWidget);
   });
 
   testWidgets('sensor monitor cards fit narrow screens', (

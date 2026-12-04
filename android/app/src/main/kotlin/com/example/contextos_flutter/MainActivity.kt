@@ -1,8 +1,9 @@
 package com.example.contextos_flutter
 
-import android.content.Context
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -12,9 +13,11 @@ import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
-import android.content.Intent
+import android.provider.ContactsContract
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -22,7 +25,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity(), SensorEventListener {
     companion object {
         private const val CHANNEL = "contextos/sensors"
+        private const val BUILD_CHANNEL = "contextos/build"
         private const val PRIORITY_CHANNEL = "contextos/priority"
+        private const val EMERGENCY_CALL_CHANNEL = "contextos/emergency_call"
         private const val PRIORITY_PREFERENCES = "contextos_priority"
         private const val PRIORITY_LISTENER_CLASS =
             "com.example.contextos_flutter.PriorityNotificationListener"
@@ -37,6 +42,12 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
     private var originalMusicVolume: Int? = null
     private var originalNotificationVolume: Int? = null
     private var watchBleController: WatchBleController? = null
+    private var pendingContactPick: MethodChannel.Result? = null
+    private val contactPicker = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        completeContactPick(result.resultCode, result.data)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -177,24 +188,6 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
                 "restoreVolumes" -> {
                     result.success(restoreVolumes())
                 }
-                "openPrioritySettings" -> {
-                    val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS
-                    } else {
-                        Settings.ACTION_SOUND_SETTINGS
-                    }
-                    try {
-                        startActivity(Intent(action))
-                    } catch (error: ActivityNotFoundException) {
-                        result.error(
-                            "PRIORITY_SETTINGS_UNAVAILABLE",
-                            error.localizedMessage,
-                            null,
-                        )
-                        return@setMethodCallHandler
-                    }
-                    result.success(true)
-                }
                 "resetSystemAdaptation" -> {
                     runOnUiThread {
                         val attributes = window.attributes
@@ -208,22 +201,23 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            BUILD_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isDemoBuild" -> result.success(isDemoBuild())
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             PRIORITY_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "pickContact" -> pickContact(result)
                 "listApps" -> result.success(listApps())
-                "isDemoBuild" -> result.success(isDemoBuild())
                 "notificationAccessEnabled" ->
-                    result.success(!isDemoBuild() && isNotificationAccessEnabled())
+                    result.success(isNotificationAccessEnabled())
                 "openNotificationAccessSettings" -> {
-                    if (isDemoBuild()) {
-                        result.error(
-                            "DEMO_FEATURE_UNAVAILABLE",
-                            "Notification-based alert prioritization is unavailable in the demo build.",
-                            null,
-                        )
-                        return@setMethodCallHandler
-                    }
                     try {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         result.success(true)
@@ -236,6 +230,7 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
                     }
                 }
                 "syncPrioritySelections" -> {
+                    val contactNames = call.argument<List<String>>("contactNames").orEmpty()
                     val appPackages = call.argument<List<String>>("appPackages").orEmpty()
                     val target = (call.argument<Number>("targetVolume")?.toInt() ?: 85)
                         .coerceIn(50, 100)
@@ -243,11 +238,43 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
                         PRIORITY_PREFERENCES,
                         Context.MODE_PRIVATE,
                     ).edit()
-                        .remove("contactNames")
+                        .putStringSet("contactNames", contactNames.toSet())
                         .putStringSet("appPackages", appPackages.toSet())
                         .putInt("targetVolume", target)
                         .apply()
                     result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            EMERGENCY_CALL_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openDialer" -> {
+                    val phoneNumber = call.argument<String>("phoneNumber")?.trim()
+                    if (phoneNumber.isNullOrEmpty()) {
+                        result.error(
+                            "INVALID_PHONE_NUMBER",
+                            "A phone number is required.",
+                            null,
+                        )
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_DIAL,
+                                Uri.fromParts("tel", phoneNumber, null),
+                            ),
+                        )
+                        result.success(true)
+                    } catch (error: ActivityNotFoundException) {
+                        result.error("DIALER_UNAVAILABLE", error.localizedMessage, null)
+                    } catch (error: SecurityException) {
+                        result.error("DIALER_UNAVAILABLE", error.localizedMessage, null)
+                    }
                 }
                 else -> result.notImplemented()
             }
@@ -364,6 +391,71 @@ class MainActivity : FlutterFragmentActivity(), SensorEventListener {
             "enabled_notification_listeners",
         ) ?: return false
         return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
+    private fun pickContact(result: MethodChannel.Result) {
+        if (pendingContactPick != null) {
+            result.error("CONTACT_PICK_IN_PROGRESS", "A contact picker is already open.", null)
+            return
+        }
+        pendingContactPick = result
+        try {
+            contactPicker.launch(
+                Intent(
+                    Intent.ACTION_PICK,
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                ),
+            )
+        } catch (error: ActivityNotFoundException) {
+            pendingContactPick = null
+            result.error("CONTACT_PICKER_UNAVAILABLE", error.localizedMessage, null)
+        }
+    }
+
+    private fun completeContactPick(resultCode: Int, data: Intent?) {
+        val pending = pendingContactPick ?: return
+        pendingContactPick = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            pending.success(null)
+            return
+        }
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) {
+                    pending.success(null)
+                    return
+                }
+                val id = cursor.getString(
+                    cursor.getColumnIndexOrThrow(
+                        ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    ),
+                ).orEmpty()
+                val name = cursor.getString(
+                    cursor.getColumnIndexOrThrow(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ),
+                )?.trim().orEmpty()
+                val number = cursor.getString(
+                    cursor.getColumnIndexOrThrow(
+                        ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ),
+                )?.trim().orEmpty()
+                pending.success(mapOf("id" to id, "name" to name, "phoneNumber" to number))
+            } ?: pending.success(null)
+        } catch (error: SecurityException) {
+            pending.error("CONTACT_PICK_FAILED", error.localizedMessage, null)
+        }
     }
 
     @Suppress("DEPRECATION")

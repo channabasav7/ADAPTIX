@@ -48,7 +48,7 @@
       font-size: clamp(2.2rem, 6vw, 3.5rem);
       line-height: 1.05;
     }
-    .intro, .choice p, .note { line-height: 1.6; }
+    .intro, .choice p, .installation-note p { line-height: 1.6; }
     .intro { max-width: 620px; color: #625e56; }
     .choices {
       display: grid;
@@ -119,7 +119,15 @@
       image-rendering: pixelated;
     }
     .qr p { margin: 0; font-size: .9rem; }
-    .note { margin: 22px 0 0; color: #625e56; font-size: .9rem; }
+    .installation-note {
+      margin-top: 24px;
+      padding: 18px 20px;
+      border: 1px solid #d8d1c5;
+      background: #f8f6f0;
+    }
+    .installation-note h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    .installation-note p { color: #625e56; }
+    .installation-note p:last-child { margin-bottom: 0; }
     @media (max-width: 640px) {
       .content { grid-template-columns: 1fr; }
       .demo { width: min(100%, 300px); }
@@ -131,7 +139,7 @@
   <main>
     <p class="eyebrow">ADAPTIX · DEVICE CONTEXT</p>
     <h1>Choose your Adaptix experience.</h1>
-    <p class="intro">For the most complete experience, use Adaptix on an Android phone. Choose the browser app for a quick look or if you’re using a computer or iPhone.</p>
+    <p class="intro">For the safest way to explore Adaptix, use the browser demo. Choose the Android APK if you want to try its phone-specific sensors after reviewing the source and permissions.</p>
 
     <div class="content">
       <section class="demo" aria-labelledby="demo-heading">
@@ -147,10 +155,10 @@
       </section>
 
       <section class="choices" aria-label="Choose how to use Adaptix">
-        <article class="choice recommended">
+        <article class="choice">
           <span class="badge">Full Android APK</span>
           <h2>Use Adaptix on your phone</h2>
-          <p>The full Android build uses supported phone sensors for live context analysis and optionally prioritizes alerts from selected apps. Adaptix does not access contacts.</p>
+          <p>The full Android build uses supported phone sensors and offers optional notification prioritization and contact-based rules. Notification access must be enabled by you in Android settings; contact selection uses the system picker.</p>
           <a class="button" href="https://github.com/channabasav7/ADAPTIX/releases/latest/download/app-full-release.apk">Download Android app</a>
           <div class="qr">
             <img src="/download-apk-qr.svg" width="124" height="124" alt="QR code that downloads the Adaptix Android APK">
@@ -158,7 +166,7 @@
           </div>
         </article>
 
-        <article class="choice">
+        <article class="choice recommended">
           <span class="badge">Browser · Computer or iPhone</span>
           <h2>Open the web app</h2>
           <p>Explore Adaptix in your browser. Voice detection and some device-specific sensor controls are only available in the Android app.</p>
@@ -167,7 +175,11 @@
       </section>
     </div>
 
-    <p class="note">The full build's optional notification access is used only for selected-app alert prioritization. Play Protect may still scan or block APK installs; if it blocks the app, do not bypass or disable the protection.</p>
+    <section class="installation-note" aria-labelledby="android-demo-heading">
+      <h2 id="android-demo-heading">Android demo installation</h2>
+      <p>Adaptix is a hackathon prototype distributed as an APK. Google Play Protect may block it because it declares sensitive capabilities such as notification access. The notification listener is optional and only works after you enable it in Android settings. The Android app has not been reviewed by Google Play.</p>
+      <p>For the safest experience, please use the <a href="https://adaptix-app-channabasav7.web.app/">browser demo</a>. If you choose to install the APK, review its <a href="https://github.com/channabasav7/ADAPTIX">source</a> and permissions first. Disabling Play Protect reduces your device's security and is not required to view the browser demo.</p>
+    </section>
   </main>
 </body>
 </html>

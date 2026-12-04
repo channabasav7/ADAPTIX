@@ -6,8 +6,5 @@
         <meta-data
             android:name="io.github.channabasav7.adaptix.DEMO_MODE"
             android:value="true" />
-        <service
-            android:name=".PriorityNotificationListener"
-            tools:node="remove" />
     </application>
 </manifest>

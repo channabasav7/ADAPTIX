@@ -8,6 +8,8 @@ import '../widgets/common_widgets.dart';
 class SettingsView extends StatelessWidget {
   const SettingsView({
     required this.settings,
+    required this.priorityApps,
+    required this.notificationAccessEnabled,
     required this.permissionSummary,
     required this.feedback,
     required this.onChanged,
@@ -20,9 +22,8 @@ class SettingsView extends StatelessWidget {
     required this.onCalibrateNoise,
     required this.onTestHaptics,
     required this.onAutomaticFlashlightChanged,
-    required this.demoMode,
-    required this.notificationAccessEnabled,
-    required this.priorityApps,
+    required this.onPickPriorityContact,
+    required this.onPickEmergencyContact,
     required this.onLoadPriorityApps,
     required this.onOpenNotificationAccessSettings,
     required this.onShowWalkthrough,
@@ -30,6 +31,8 @@ class SettingsView extends StatelessWidget {
   });
 
   final UserSettings settings;
+  final List<PriorityApp> priorityApps;
+  final bool notificationAccessEnabled;
   final String permissionSummary;
   final String feedback;
   final VoidCallback onChanged;
@@ -42,9 +45,8 @@ class SettingsView extends StatelessWidget {
   final ValueChanged<double> onCalibrateNoise;
   final VoidCallback onTestHaptics;
   final ValueChanged<bool> onAutomaticFlashlightChanged;
-  final bool demoMode;
-  final bool notificationAccessEnabled;
-  final List<PriorityApp> priorityApps;
+  final Future<PriorityContact?> Function() onPickPriorityContact;
+  final Future<EmergencyContact?> Function() onPickEmergencyContact;
   final Future<List<PriorityApp>> Function() onLoadPriorityApps;
   final VoidCallback onOpenNotificationAccessSettings;
   final VoidCallback onShowWalkthrough;
@@ -112,6 +114,81 @@ class SettingsView extends StatelessWidget {
     if (reference != null) onCalibrateNoise(reference);
   }
 
+  Future<void> _pickPriorityContacts(BuildContext context) async {
+    final selected = Set<String>.from(settings.priorityContactNames);
+    final result = await showDialog<Set<String>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Choose priority contacts'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Choose contacts one at a time. Android shares only the contact you select.',
+                ),
+                const SizedBox(height: 12),
+                if (selected.isEmpty)
+                  const Text('No priority contacts selected.')
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: selected
+                        .map(
+                          (name) => InputChip(
+                            label: Text(name),
+                            onDeleted: () =>
+                                setDialogState(() => selected.remove(name)),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final contact = await onPickPriorityContact();
+                    if (contact != null) {
+                      setDialogState(() => selected.add(contact.name));
+                    }
+                  },
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: const Text('Add from contacts'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, selected),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null) {
+      settings.priorityContactNames = result.toList();
+      onChanged();
+    }
+  }
+
+  Future<void> _pickEmergencyContact(BuildContext context) async {
+    final result = await onPickEmergencyContact();
+    if (!context.mounted || result == null) return;
+    settings.emergencyContactId = result.id;
+    settings.emergencyContactName = result.name;
+    settings.emergencyPhoneNumber = result.phoneNumber;
+    onChanged();
+  }
+
   Future<void> _pickPriorityApps(BuildContext context) async {
     final apps = await onLoadPriorityApps();
     if (!context.mounted || apps.isEmpty) return;
@@ -161,6 +238,10 @@ class SettingsView extends StatelessWidget {
     }
   }
 
+  String _priorityContactSummary() => settings.priorityContactNames.isEmpty
+      ? 'No priority contacts selected'
+      : settings.priorityContactNames.join(', ');
+
   String _priorityAppSummary() {
     final selected = priorityApps
         .where((app) => settings.priorityAppPackages.contains(app.packageName))
@@ -169,6 +250,14 @@ class SettingsView extends StatelessWidget {
     return selected.isEmpty
         ? '${settings.priorityAppPackages.length} selected'
         : selected.join(', ');
+  }
+
+  String _emergencyContactSummary() {
+    final name = settings.emergencyContactName;
+    final number = settings.emergencyPhoneNumber;
+    return name == null || number == null
+        ? 'No emergency contact selected'
+        : '$name · $number';
   }
 
   @override
@@ -409,26 +498,60 @@ class SettingsView extends StatelessWidget {
           ),
         ],
       ),
-      if (defaultTargetPlatform == TargetPlatform.android && demoMode)
-        const SectionCard(
-          title: 'Priority apps',
-          subtitle: 'Unavailable in the demo build',
+      if (defaultTargetPlatform == TargetPlatform.android)
+        SectionCard(
+          title: 'Low heart-rate dialer',
+          subtitle: 'Open the dialer once when a connected watch reports 60 bpm or lower.',
           children: [
-            Text(
-              'This build does not include notification-listener access. Automatic alert-volume prioritization for selected apps is unavailable. General live volume adaptation remains available.',
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Emergency contact'),
+              subtitle: Text(_emergencyContactSummary()),
+              trailing: Wrap(
+                spacing: 4,
+                children: [
+                  if (settings.emergencyPhoneNumber != null)
+                    IconButton(
+                      tooltip: 'Clear emergency contact',
+                      onPressed: () {
+                        settings.emergencyContactId = null;
+                        settings.emergencyContactName = null;
+                        settings.emergencyPhoneNumber = null;
+                        onChanged();
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  OutlinedButton(
+                    onPressed: () => _pickEmergencyContact(context),
+                    child: const Text('Choose'),
+                  ),
+                ],
+              ),
+            ),
+            const Text(
+              'A low reading opens the phone dialer with this contact; you must confirm any call. A low heart rate may not be an emergency. This feature is not a medical device.',
+              style: TextStyle(fontSize: 12),
             ),
           ],
         ),
-      if (defaultTargetPlatform == TargetPlatform.android && !demoMode)
+      if (defaultTargetPlatform == TargetPlatform.android)
         SectionCard(
-          title: 'Priority apps',
-          subtitle:
-              'Choose which alerts may temporarily use a louder system stream.',
+          title: 'Priority contacts and apps',
+          subtitle: 'Choose which incoming calls or app alerts may temporarily use a louder system stream.',
           children: [
             const Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
-                'Android notification access can expose notification content from every app. Adaptix checks the source app on-device; notification content is not saved. Android exposes global notification volume, not per-app channels; an alert may start before its volume is raised, so this is best-effort.',
+                'If enabled in Android settings, notification access lets Adaptix inspect notification details on-device to match selected apps and caller names. Notification content is not saved. Android exposes global ring and notification volumes, not per-app channels; a matching alert may arrive before its volume is raised, so this is best-effort.',
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Priority contacts'),
+              subtitle: Text('${_priorityContactSummary()} · device only'),
+              trailing: OutlinedButton(
+                onPressed: () => _pickPriorityContacts(context),
+                child: const Text('Choose'),
               ),
             ),
             ListTile(
@@ -456,9 +579,7 @@ class SettingsView extends StatelessWidget {
               },
             ),
             Text(
-              notificationAccessEnabled
-                  ? 'Notification access is enabled.'
-                  : 'Enable notification access in Android settings to activate selected app rules.',
+              notificationAccessEnabled ? 'Notification access is enabled.' : 'Enable notification access in Android settings to activate selected app/contact rules.',
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -510,7 +631,7 @@ class SettingsView extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Delete local data?'),
         content: const Text(
-          'This removes saved events, analytics, custom scenarios, learned corrections, and selected priority apps.',
+          'This removes saved events, analytics, custom scenarios, learned corrections, selected priority contacts and apps, and the saved emergency contact.',
         ),
         actions: [
           TextButton(

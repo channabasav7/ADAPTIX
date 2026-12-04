@@ -51,8 +51,28 @@ class Scenario {
   );
 }
 
+class PriorityContact {
+  const PriorityContact({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+class EmergencyContact {
+  const EmergencyContact({
+    required this.id,
+    required this.name,
+    required this.phoneNumber,
+  });
+
+  final String id;
+  final String name;
+  final String phoneNumber;
+}
+
 class PriorityApp {
   const PriorityApp({required this.packageName, required this.label});
+
   final String packageName;
   final String label;
 }
@@ -346,7 +366,11 @@ class UserSettings {
   int noiseThreshold = 70;
   int noisyVolumeTarget = 70;
   int priorityVolumeTarget = 85;
+  List<String> priorityContactNames = [];
   List<String> priorityAppPackages = [];
+  String? emergencyContactId;
+  String? emergencyContactName;
+  String? emergencyPhoneNumber;
   double noiseCalibrationOffset = 100;
   bool hapticsEnabled = true;
   bool automaticFlashlightEnabled = false;
@@ -363,7 +387,11 @@ class UserSettings {
     'noiseThreshold': noiseThreshold,
     'noisyVolumeTarget': noisyVolumeTarget,
     'priorityVolumeTarget': priorityVolumeTarget,
+    'priorityContactNames': priorityContactNames,
     'priorityAppPackages': priorityAppPackages,
+    'emergencyContactId': emergencyContactId,
+    'emergencyContactName': emergencyContactName,
+    'emergencyPhoneNumber': emergencyPhoneNumber,
     'noiseCalibrationOffset': noiseCalibrationOffset,
     'hapticsEnabled': hapticsEnabled,
     'automaticFlashlightEnabled': automaticFlashlightEnabled,
@@ -382,9 +410,15 @@ class UserSettings {
         (json['noisyVolumeTarget'] as int?) ?? noisyVolumeTarget;
     priorityVolumeTarget =
         (json['priorityVolumeTarget'] as int?) ?? priorityVolumeTarget;
-    priorityAppPackages = List<String>.from(
-      json['priorityAppPackages'] as List<dynamic>? ?? priorityAppPackages,
+    priorityContactNames = List<String>.from(
+      json['priorityContactNames'] as List<dynamic>? ?? const [],
     );
+    priorityAppPackages = List<String>.from(
+      json['priorityAppPackages'] as List<dynamic>? ?? const [],
+    );
+    emergencyContactId = json['emergencyContactId'] as String?;
+    emergencyContactName = json['emergencyContactName'] as String?;
+    emergencyPhoneNumber = json['emergencyPhoneNumber'] as String?;
     noiseCalibrationOffset =
         (json['noiseCalibrationOffset'] as num?)?.toDouble() ??
         noiseCalibrationOffset;
