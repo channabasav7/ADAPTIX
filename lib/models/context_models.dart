@@ -364,7 +364,7 @@ class UserSettings {
   int noiseThreshold = 70;
   int noisyVolumeTarget = 70;
   int priorityVolumeTarget = 85;
-  List<String> priorityContactIds = [];
+  List<String> priorityContactNames = [];
   List<String> priorityAppPackages = [];
   String? emergencyContactId;
   String? emergencyContactName;
@@ -385,7 +385,7 @@ class UserSettings {
     'noiseThreshold': noiseThreshold,
     'noisyVolumeTarget': noisyVolumeTarget,
     'priorityVolumeTarget': priorityVolumeTarget,
-    'priorityContactIds': priorityContactIds,
+    'priorityContactNames': priorityContactNames,
     'priorityAppPackages': priorityAppPackages,
     'emergencyContactId': emergencyContactId,
     'emergencyContactName': emergencyContactName,
@@ -408,8 +408,8 @@ class UserSettings {
         (json['noisyVolumeTarget'] as int?) ?? noisyVolumeTarget;
     priorityVolumeTarget =
         (json['priorityVolumeTarget'] as int?) ?? priorityVolumeTarget;
-    priorityContactIds = List<String>.from(
-      json['priorityContactIds'] as List<dynamic>? ?? priorityContactIds,
+    priorityContactNames = List<String>.from(
+      json['priorityContactNames'] as List<dynamic>? ?? const [],
     );
     priorityAppPackages = List<String>.from(
       json['priorityAppPackages'] as List<dynamic>? ?? priorityAppPackages,

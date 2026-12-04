@@ -20,11 +20,11 @@ class SettingsView extends StatelessWidget {
     required this.onCalibrateNoise,
     required this.onTestHaptics,
     required this.onAutomaticFlashlightChanged,
+    required this.demoMode,
     required this.notificationAccessEnabled,
-    required this.priorityContacts,
     required this.priorityApps,
-    required this.onLoadPriorityContacts,
-    required this.onLoadEmergencyContacts,
+    required this.onPickPriorityContact,
+    required this.onPickEmergencyContact,
     required this.onLoadPriorityApps,
     required this.onOpenNotificationAccessSettings,
     required this.onShowWalkthrough,
@@ -44,11 +44,11 @@ class SettingsView extends StatelessWidget {
   final ValueChanged<double> onCalibrateNoise;
   final VoidCallback onTestHaptics;
   final ValueChanged<bool> onAutomaticFlashlightChanged;
+  final bool demoMode;
   final bool notificationAccessEnabled;
-  final List<PriorityContact> priorityContacts;
   final List<PriorityApp> priorityApps;
-  final Future<List<PriorityContact>> Function() onLoadPriorityContacts;
-  final Future<List<EmergencyContact>> Function() onLoadEmergencyContacts;
+  final Future<PriorityContact?> Function() onPickPriorityContact;
+  final Future<EmergencyContact?> Function() onPickEmergencyContact;
   final Future<List<PriorityApp>> Function() onLoadPriorityApps;
   final VoidCallback onOpenNotificationAccessSettings;
   final VoidCallback onShowWalkthrough;
@@ -117,10 +117,7 @@ class SettingsView extends StatelessWidget {
   }
 
   Future<void> _pickPriorityContacts(BuildContext context) async {
-    final contacts = await onLoadPriorityContacts();
-    if (!context.mounted || contacts.isEmpty) return;
-    final selected = Set<String>.from(settings.priorityContactIds);
-    var query = '';
+    final selected = Set<String>.from(settings.priorityContactNames);
     final result = await showDialog<Set<String>>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -128,40 +125,40 @@ class SettingsView extends StatelessWidget {
           title: const Text('Choose priority contacts'),
           content: SizedBox(
             width: 420,
-            height: 420,
             child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Search contacts',
-                  ),
-                  onChanged: (value) => setDialogState(() => query = value),
+                const Text(
+                  'Choose contacts one at a time. Android shares only the contact you select.',
                 ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView(
-                    children: contacts
-                        .where(
-                          (contact) => contact.name.toLowerCase().contains(
-                            query.trim().toLowerCase(),
-                          ),
-                        )
+                const SizedBox(height: 12),
+                if (selected.isEmpty)
+                  const Text('No priority contacts selected.')
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: selected
                         .map(
-                          (contact) => CheckboxListTile(
-                            value: selected.contains(contact.id),
-                            title: Text(contact.name),
-                            onChanged: (checked) => setDialogState(() {
-                              if (checked == true) {
-                                selected.add(contact.id);
-                              } else {
-                                selected.remove(contact.id);
-                              }
-                            }),
+                          (name) => InputChip(
+                            label: Text(name),
+                            onDeleted: () =>
+                                setDialogState(() => selected.remove(name)),
                           ),
                         )
                         .toList(),
                   ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final contact = await onPickPriorityContact();
+                    if (contact != null) {
+                      setDialogState(() => selected.add(contact.name));
+                    }
+                  },
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: const Text('Add from contacts'),
                 ),
               ],
             ),
@@ -180,96 +177,18 @@ class SettingsView extends StatelessWidget {
       ),
     );
     if (result != null) {
-      settings.priorityContactIds = result.toList();
+      settings.priorityContactNames = result.toList();
       onChanged();
     }
   }
 
   Future<void> _pickEmergencyContact(BuildContext context) async {
-    final contacts = await onLoadEmergencyContacts();
-    if (!context.mounted) return;
-    if (contacts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No contacts with phone numbers found.')),
-      );
-      return;
-    }
-    var selectedId = settings.emergencyContactId;
-    EmergencyContact? selectedContact;
-    var query = '';
-    for (final contact in contacts) {
-      if (contact.id == selectedId) selectedContact = contact;
-    }
-    final result = await showDialog<EmergencyContact>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Choose emergency contact'),
-          content: SizedBox(
-            width: 420,
-            height: 420,
-            child: Column(
-              children: [
-                TextField(
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Search contacts or phone numbers',
-                  ),
-                  onChanged: (value) => setDialogState(() => query = value),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView(
-                    children: contacts
-                        .where(
-                          (contact) =>
-                              contact.name.toLowerCase().contains(
-                                query.trim().toLowerCase(),
-                              ) ||
-                              contact.phoneNumber.contains(query.trim()),
-                        )
-                        .map(
-                          (contact) => ListTile(
-                            leading: Icon(
-                              selectedId == contact.id
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_unchecked,
-                            ),
-                            title: Text(contact.name),
-                            subtitle: Text(contact.phoneNumber),
-                            onTap: () => setDialogState(() {
-                              selectedId = contact.id;
-                              selectedContact = contact;
-                            }),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: selectedContact == null
-                  ? null
-                  : () => Navigator.pop(context, selectedContact),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result != null) {
-      settings.emergencyContactId = result.id;
-      settings.emergencyContactName = result.name;
-      settings.emergencyPhoneNumber = result.phoneNumber;
-      onChanged();
-    }
+    final result = await onPickEmergencyContact();
+    if (!context.mounted || result == null) return;
+    settings.emergencyContactId = result.id;
+    settings.emergencyContactName = result.name;
+    settings.emergencyPhoneNumber = result.phoneNumber;
+    onChanged();
   }
 
   Future<void> _pickPriorityApps(BuildContext context) async {
@@ -322,13 +241,9 @@ class SettingsView extends StatelessWidget {
   }
 
   String _priorityContactSummary() {
-    final selected = priorityContacts
-        .where((contact) => settings.priorityContactIds.contains(contact.id))
-        .map((contact) => contact.name)
-        .toList();
-    return selected.isEmpty
-        ? '${settings.priorityContactIds.length} selected'
-        : selected.join(', ');
+    return settings.priorityContactNames.isEmpty
+        ? 'No priority contacts selected'
+        : settings.priorityContactNames.join(', ');
   }
 
   String _priorityAppSummary() {
@@ -590,7 +505,7 @@ class SettingsView extends StatelessWidget {
       if (defaultTargetPlatform == TargetPlatform.android)
         SectionCard(
           title: 'Low heart-rate call',
-          subtitle: 'Call once when a connected watch reports 60 bpm or lower.',
+          subtitle: 'Open the dialer once when a connected watch reports 60 bpm or lower.',
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -618,12 +533,22 @@ class SettingsView extends StatelessWidget {
               ),
             ),
             const Text(
-              'Calls start automatically while this screen is monitoring a connected watch. Android call permission is required. A low heart rate may not be an emergency; this feature is not a medical device.',
+              'When this screen is monitoring a connected watch, a low reading opens the phone dialer with the selected contact. You must confirm the call. A low heart rate may not be an emergency; this feature is not a medical device.',
               style: TextStyle(fontSize: 12),
             ),
           ],
         ),
-      if (defaultTargetPlatform == TargetPlatform.android)
+      if (defaultTargetPlatform == TargetPlatform.android && demoMode)
+        const SectionCard(
+          title: 'Priority contacts and apps',
+          subtitle: 'Unavailable in the demo build',
+          children: [
+            Text(
+              'This build does not include notification-listener access. Automatic alert-volume prioritization for selected apps and callers is unavailable. General live volume adaptation remains available.',
+            ),
+          ],
+        ),
+      if (defaultTargetPlatform == TargetPlatform.android && !demoMode)
         SectionCard(
           title: 'Priority contacts and apps',
           subtitle:

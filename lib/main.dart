@@ -176,6 +176,7 @@ class _ContextOsAppState extends State<ContextOsApp>
   bool _vadInitialized = false;
   bool healthLoading = false;
   bool notificationAccessEnabled = false;
+  bool demoMode = false;
   bool lightSensorAvailable = false;
   bool _flashlightActive = false;
   bool motionSensorAvailable = false;
@@ -185,7 +186,6 @@ class _ContextOsAppState extends State<ContextOsApp>
   double? bloodOxygenPercent;
   int? sleepSessionMinutes;
   String healthStatus = 'Watch data has not been loaded';
-  List<PriorityContact> priorityContacts = [];
   List<PriorityApp> priorityApps = [];
   String permissionSummary = 'Permissions have not been requested';
   final UserSettings userSettings = UserSettings();
@@ -227,7 +227,7 @@ class _ContextOsAppState extends State<ContextOsApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_showWalkthroughIfNeeded());
     });
-    unawaited(_refreshNotificationAccess());
+    unawaited(_loadBuildCapabilities());
     _connectivitySubscription = _connectivity.onConnectivityChanged.listen((
       results,
     ) {
@@ -365,7 +365,7 @@ class _ContextOsAppState extends State<ContextOsApp>
             !_androidBackgroundSessionEnabled)) {
       unawaited(_stopLiveAnalysis());
     } else if (state == AppLifecycleState.resumed) {
-      unawaited(_refreshNotificationAccess());
+      unawaited(_loadBuildCapabilities());
     }
   }
 
@@ -1083,81 +1083,59 @@ class _ContextOsAppState extends State<ContextOsApp>
     }
   }
 
-  Future<List<PriorityContact>> _loadPriorityContacts() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return [];
-    final permission = await Permission.contacts.request();
-    if (!permission.isGranted) {
-      setState(
-        () => feedback = 'Allow contacts access to choose priority people.',
-      );
-      return [];
-    }
+  Future<PriorityContact?> _pickPriorityContact() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
     try {
-      final values = await _priorityChannel.invokeListMethod<Object?>(
-        'listContacts',
+      final value = await _priorityChannel.invokeMapMethod<String, Object?>(
+        'pickContact',
       );
-      final contacts =
-          values
-              ?.whereType<Map<Object?, Object?>>()
-              .map(
-                (value) => PriorityContact(
-                  id: value['id'] as String,
-                  name: value['name'] as String,
-                ),
-              )
-              .toList() ??
-          [];
-      if (mounted) setState(() => priorityContacts = contacts);
-      return contacts;
+      if (value == null) return null;
+      final name = value['name'] as String?;
+      if (name == null || name.trim().isEmpty) return null;
+      return PriorityContact(id: name, name: name.trim());
     } on PlatformException catch (error) {
       if (mounted) {
         setState(
-          () =>
-              feedback = error.message ?? 'Device contacts could not be read.',
+          () => feedback = error.message ?? 'A contact could not be selected.',
         );
       }
-      return [];
+      return null;
     }
   }
 
-  Future<List<EmergencyContact>> _loadEmergencyContacts() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return [];
-    final permission = await Permission.contacts.request();
-    if (!permission.isGranted) {
-      if (mounted) {
-        setState(
-          () => feedback =
-              'Allow contacts access to choose an emergency contact.',
-        );
-      }
-      return [];
-    }
+  Future<EmergencyContact?> _pickEmergencyContact() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
     try {
-      final values = await _priorityChannel.invokeListMethod<Object?>(
-        'listEmergencyContacts',
+      final value = await _priorityChannel.invokeMapMethod<String, Object?>(
+        'pickContact',
       );
-      final contacts =
-          values
-              ?.whereType<Map<Object?, Object?>>()
-              .map(
-                (value) => EmergencyContact(
-                  id: value['id'] as String,
-                  name: value['name'] as String,
-                  phoneNumber: value['phoneNumber'] as String,
-                ),
-              )
-              .toList() ??
-          [];
-      if (mounted) setState(() {});
-      return contacts;
+      if (value == null) return null;
+      final id = value['id'] as String?;
+      final name = value['name'] as String?;
+      final phoneNumber = value['phoneNumber'] as String?;
+      if (name == null ||
+          phoneNumber == null ||
+          name.trim().isEmpty ||
+          phoneNumber.trim().isEmpty) {
+        if (mounted) {
+          setState(
+            () => feedback = 'Choose a contact that has a phone number.',
+          );
+        }
+        return null;
+      }
+      return EmergencyContact(
+        id: id ?? name,
+        name: name.trim(),
+        phoneNumber: phoneNumber.trim(),
+      );
     } on PlatformException catch (error) {
       if (mounted) {
         setState(
-          () => feedback =
-              error.message ?? 'Emergency contacts could not be read.',
+          () => feedback = error.message ?? 'A contact could not be selected.',
         );
       }
-      return [];
+      return null;
     }
   }
 
@@ -1174,7 +1152,7 @@ class _ContextOsAppState extends State<ContextOsApp>
     if (defaultTargetPlatform != TargetPlatform.android) {
       setState(
         () => feedback =
-            'Heart rate reached $heartRateBpm bpm. Automatic calling is only supported on Android.',
+            'Heart rate reached $heartRateBpm bpm. Opening the emergency dialer is only supported on Android.',
       );
       return;
     }
@@ -1187,36 +1165,26 @@ class _ContextOsAppState extends State<ContextOsApp>
   ) async {
     _emergencyCallInProgress = true;
     try {
-      final permission = await Permission.phone.request();
-      if (!permission.isGranted) {
-        if (mounted) {
-          setState(
-            () => feedback =
-                'Heart rate reached $heartRateBpm bpm, but call permission was not granted.',
-          );
-        }
-        return;
-      }
-      await _emergencyCallChannel.invokeMethod<void>('placeCall', {
+      await _emergencyCallChannel.invokeMethod<void>('openDialer', {
         'phoneNumber': phoneNumber,
       });
       if (mounted) {
         setState(
           () => feedback =
-              'Calling ${userSettings.emergencyContactName ?? 'emergency contact'} · heart rate $heartRateBpm bpm.',
+              'Dialer opened for ${userSettings.emergencyContactName ?? 'emergency contact'} after heart rate reached $heartRateBpm bpm. Confirm the call in the dialer.',
         );
       }
     } on PlatformException catch (error) {
       if (mounted) {
         setState(
           () => feedback =
-              'Could not place emergency call: ${error.message ?? error.code}',
+              'Could not open emergency dialer: ${error.message ?? error.code}',
         );
       }
     } on MissingPluginException {
       if (mounted) {
         setState(
-          () => feedback = 'Automatic calling is unavailable in this build.',
+          () => feedback = 'Emergency dialing is unavailable in this build.',
         );
       }
     } finally {
@@ -1254,33 +1222,41 @@ class _ContextOsAppState extends State<ContextOsApp>
     }
   }
 
-  Future<void> _refreshNotificationAccess() async {
+  Future<void> _loadBuildCapabilities() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
-      final enabled = await _priorityChannel.invokeMethod<bool>(
-        'notificationAccessEnabled',
-      );
-      if (mounted && enabled != null) {
-        setState(() => notificationAccessEnabled = enabled);
+      final isDemo =
+          await _priorityChannel.invokeMethod<bool>('isDemoBuild') ?? false;
+      final enabled =
+          !isDemo &&
+          (await _priorityChannel.invokeMethod<bool>(
+                'notificationAccessEnabled',
+              ) ??
+              false);
+      if (mounted) {
+        setState(() {
+          demoMode = isDemo;
+          notificationAccessEnabled = enabled;
+        });
       }
     } on PlatformException catch (error) {
       if (mounted) {
         setState(
           () => feedback =
-              error.message ?? 'Notification access status is unavailable.',
+              error.message ?? 'Android build capabilities are unavailable.',
         );
       }
     } on MissingPluginException {
       if (mounted) {
         setState(
-          () => feedback = 'Android alert priority controls are unavailable.',
+          () => feedback = 'Android build capabilities are unavailable.',
         );
       }
     }
   }
 
   Future<void> _openNotificationAccessSettings() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (defaultTargetPlatform != TargetPlatform.android || demoMode) return;
     try {
       await _priorityChannel.invokeMethod<bool>(
         'openNotificationAccessSettings',
@@ -1298,10 +1274,10 @@ class _ContextOsAppState extends State<ContextOsApp>
   }
 
   Future<void> _syncPrioritySelections() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (defaultTargetPlatform != TargetPlatform.android || demoMode) return;
     try {
       await _priorityChannel.invokeMethod<bool>('syncPrioritySelections', {
-        'contactIds': userSettings.priorityContactIds,
+        'contactNames': userSettings.priorityContactNames,
         'appPackages': userSettings.priorityAppPackages,
         'targetVolume': userSettings.priorityVolumeTarget,
       });
@@ -1376,7 +1352,7 @@ class _ContextOsAppState extends State<ContextOsApp>
     await preferences.remove('contextos.batteryEvaluations');
     await preferences.remove('contextos.scenarios');
     await preferences.remove('contextos.corrections');
-    userSettings.priorityContactIds.clear();
+    userSettings.priorityContactNames.clear();
     userSettings.priorityAppPackages.clear();
     userSettings.emergencyContactId = null;
     userSettings.emergencyContactName = null;
@@ -1878,6 +1854,7 @@ class _ContextOsAppState extends State<ContextOsApp>
                               batteryRuntimeComparison:
                                   batteryRuntimeComparison,
                               userSettings: userSettings,
+                              demoMode: demoMode,
                               microphoneGranted: microphoneGranted,
                               speechDetected: speechDetected,
                               voiceDetectionAvailable: voiceDetectionAvailable,
@@ -1886,7 +1863,6 @@ class _ContextOsAppState extends State<ContextOsApp>
                               healthLoading: healthLoading,
                               notificationAccessEnabled:
                                   notificationAccessEnabled,
-                              priorityContacts: priorityContacts,
                               priorityApps: priorityApps,
                               heartRateBpm: heartRateBpm,
                               healthSteps: healthSteps,
@@ -1912,8 +1888,8 @@ class _ContextOsAppState extends State<ContextOsApp>
                               onTestHaptics: _testHaptics,
                               onAutomaticFlashlightChanged:
                                   _setAutomaticFlashlight,
-                              onLoadPriorityContacts: _loadPriorityContacts,
-                              onLoadEmergencyContacts: _loadEmergencyContacts,
+                              onPickPriorityContact: _pickPriorityContact,
+                              onPickEmergencyContact: _pickEmergencyContact,
                               onLoadPriorityApps: _loadPriorityApps,
                               onOpenNotificationAccessSettings:
                                   _openNotificationAccessSettings,
@@ -2205,6 +2181,7 @@ class PageBody extends StatelessWidget {
     required this.activeBatteryEvaluation,
     required this.batteryRuntimeComparison,
     required this.userSettings,
+    required this.demoMode,
     required this.microphoneGranted,
     required this.speechDetected,
     required this.voiceDetectionAvailable,
@@ -2212,7 +2189,6 @@ class PageBody extends StatelessWidget {
     required this.healthStatus,
     required this.healthLoading,
     required this.notificationAccessEnabled,
-    required this.priorityContacts,
     required this.priorityApps,
     required this.heartRateBpm,
     required this.healthSteps,
@@ -2234,8 +2210,8 @@ class PageBody extends StatelessWidget {
     required this.onCalibrateNoise,
     required this.onTestHaptics,
     required this.onAutomaticFlashlightChanged,
-    required this.onLoadPriorityContacts,
-    required this.onLoadEmergencyContacts,
+    required this.onPickPriorityContact,
+    required this.onPickEmergencyContact,
     required this.onLoadPriorityApps,
     required this.onOpenNotificationAccessSettings,
     required this.liveMode,
@@ -2270,6 +2246,7 @@ class PageBody extends StatelessWidget {
   final BatteryEvaluationSession? activeBatteryEvaluation;
   final BatteryRuntimeComparison? batteryRuntimeComparison;
   final UserSettings userSettings;
+  final bool demoMode;
   final bool microphoneGranted;
   final bool speechDetected;
   final bool voiceDetectionAvailable;
@@ -2277,7 +2254,6 @@ class PageBody extends StatelessWidget {
   final String healthStatus;
   final bool healthLoading;
   final bool notificationAccessEnabled;
-  final List<PriorityContact> priorityContacts;
   final List<PriorityApp> priorityApps;
   final double? heartRateBpm;
   final int? healthSteps;
@@ -2299,8 +2275,8 @@ class PageBody extends StatelessWidget {
   final ValueChanged<double> onCalibrateNoise;
   final VoidCallback onTestHaptics;
   final ValueChanged<bool> onAutomaticFlashlightChanged;
-  final Future<List<PriorityContact>> Function() onLoadPriorityContacts;
-  final Future<List<EmergencyContact>> Function() onLoadEmergencyContacts;
+  final Future<PriorityContact?> Function() onPickPriorityContact;
+  final Future<EmergencyContact?> Function() onPickEmergencyContact;
   final Future<List<PriorityApp>> Function() onLoadPriorityApps;
   final VoidCallback onOpenNotificationAccessSettings;
   final bool liveMode;
@@ -2349,6 +2325,20 @@ class PageBody extends StatelessWidget {
               ),
             ],
           ),
+          if (demoMode) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AdaptixPalette.accent.withValues(alpha: 0.1),
+                border: Border.all(color: AdaptixPalette.accent),
+              ),
+              child: const Text(
+                'Demo build: selected-app and caller alert-volume prioritization is unavailable. Low-heart-rate events open the dialer for your confirmation.',
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             screenTitle(screen),
@@ -2392,6 +2382,7 @@ class PageBody extends StatelessWidget {
             activeBatteryEvaluation: activeBatteryEvaluation,
             batteryRuntimeComparison: batteryRuntimeComparison,
             userSettings: userSettings,
+            demoMode: demoMode,
             microphoneGranted: microphoneGranted,
             speechDetected: speechDetected,
             voiceDetectionAvailable: voiceDetectionAvailable,
@@ -2399,7 +2390,6 @@ class PageBody extends StatelessWidget {
             healthStatus: healthStatus,
             healthLoading: healthLoading,
             notificationAccessEnabled: notificationAccessEnabled,
-            priorityContacts: priorityContacts,
             priorityApps: priorityApps,
             heartRateBpm: heartRateBpm,
             healthSteps: healthSteps,
@@ -2421,8 +2411,8 @@ class PageBody extends StatelessWidget {
             onCalibrateNoise: onCalibrateNoise,
             onTestHaptics: onTestHaptics,
             onAutomaticFlashlightChanged: onAutomaticFlashlightChanged,
-            onLoadPriorityContacts: onLoadPriorityContacts,
-            onLoadEmergencyContacts: onLoadEmergencyContacts,
+            onPickPriorityContact: onPickPriorityContact,
+            onPickEmergencyContact: onPickEmergencyContact,
             onLoadPriorityApps: onLoadPriorityApps,
             onOpenNotificationAccessSettings: onOpenNotificationAccessSettings,
             liveMode: liveMode,
@@ -2464,6 +2454,7 @@ class ScreenView extends StatelessWidget {
     required this.activeBatteryEvaluation,
     required this.batteryRuntimeComparison,
     required this.userSettings,
+    required this.demoMode,
     required this.microphoneGranted,
     required this.speechDetected,
     required this.voiceDetectionAvailable,
@@ -2471,7 +2462,6 @@ class ScreenView extends StatelessWidget {
     required this.healthStatus,
     required this.healthLoading,
     required this.notificationAccessEnabled,
-    required this.priorityContacts,
     required this.priorityApps,
     required this.heartRateBpm,
     required this.healthSteps,
@@ -2493,8 +2483,8 @@ class ScreenView extends StatelessWidget {
     required this.onCalibrateNoise,
     required this.onTestHaptics,
     required this.onAutomaticFlashlightChanged,
-    required this.onLoadPriorityContacts,
-    required this.onLoadEmergencyContacts,
+    required this.onPickPriorityContact,
+    required this.onPickEmergencyContact,
     required this.onLoadPriorityApps,
     required this.onOpenNotificationAccessSettings,
     required this.liveMode,
@@ -2529,9 +2519,9 @@ class ScreenView extends StatelessWidget {
   final BatteryEvaluationSession? activeBatteryEvaluation;
   final BatteryRuntimeComparison? batteryRuntimeComparison;
   final UserSettings userSettings;
+  final bool demoMode;
   final bool microphoneGranted, speechDetected, voiceDetectionAvailable;
   final bool motionSensorAvailable, healthLoading, notificationAccessEnabled;
-  final List<PriorityContact> priorityContacts;
   final List<PriorityApp> priorityApps;
   final String healthStatus;
   final double? heartRateBpm, activeCalories;
@@ -2551,8 +2541,8 @@ class ScreenView extends StatelessWidget {
       onOpenNotificationAccessSettings;
   final ValueChanged<double> onCalibrateNoise;
   final ValueChanged<bool> onAutomaticFlashlightChanged;
-  final Future<List<PriorityContact>> Function() onLoadPriorityContacts;
-  final Future<List<EmergencyContact>> Function() onLoadEmergencyContacts;
+  final Future<PriorityContact?> Function() onPickPriorityContact;
+  final Future<EmergencyContact?> Function() onPickEmergencyContact;
   final Future<List<PriorityApp>> Function() onLoadPriorityApps;
   final bool liveMode;
   final int liveBattery;
@@ -2696,6 +2686,7 @@ class ScreenView extends StatelessWidget {
       case Screen.settings:
         return SettingsView(
           settings: userSettings,
+          demoMode: demoMode,
           permissionSummary: permissionSummary,
           feedback: feedback,
           onChanged: onSettingsChanged,
@@ -2709,10 +2700,9 @@ class ScreenView extends StatelessWidget {
           onTestHaptics: onTestHaptics,
           onAutomaticFlashlightChanged: onAutomaticFlashlightChanged,
           notificationAccessEnabled: notificationAccessEnabled,
-          priorityContacts: priorityContacts,
           priorityApps: priorityApps,
-          onLoadPriorityContacts: onLoadPriorityContacts,
-          onLoadEmergencyContacts: onLoadEmergencyContacts,
+          onPickPriorityContact: onPickPriorityContact,
+          onPickEmergencyContact: onPickEmergencyContact,
           onLoadPriorityApps: onLoadPriorityApps,
           onOpenNotificationAccessSettings: onOpenNotificationAccessSettings,
           onShowWalkthrough: onShowWalkthrough,

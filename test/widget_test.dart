@@ -240,11 +240,11 @@ void main() {
 
   test('priority contact and app selections survive settings persistence', () {
     final settings = UserSettings()
-      ..priorityContactIds = ['contact-1']
+      ..priorityContactNames = ['Alex Example']
       ..priorityAppPackages = ['com.example.mail']
       ..priorityVolumeTarget = 92;
     final restored = UserSettings()..updateFromJson(settings.toJson());
-    expect(restored.priorityContactIds, ['contact-1']);
+    expect(restored.priorityContactNames, ['Alex Example']);
     expect(restored.priorityAppPackages, ['com.example.mail']);
     expect(restored.priorityVolumeTarget, 92);
   });

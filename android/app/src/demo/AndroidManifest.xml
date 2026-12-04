@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:label="Adaptix Demo"
+        tools:replace="android:label">
+        <meta-data
+            android:name="io.github.channabasav7.adaptix.DEMO_MODE"
+            android:value="true" />
+        <service
+            android:name=".PriorityNotificationListener"
+            tools:node="remove" />
+    </application>
+</manifest>

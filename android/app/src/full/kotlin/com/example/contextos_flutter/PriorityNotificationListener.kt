@@ -1,24 +1,19 @@
 package com.example.contextos_flutter
 
 import android.app.Notification
-import android.Manifest
 import android.content.ComponentName
-import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.ContactsContract
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.util.Log
 import java.util.Locale
 
 class PriorityNotificationListener : NotificationListenerService() {
     companion object {
         const val PREFERENCES = "contextos_priority"
         private const val RESTORE_DELAY_MS = 5000L
-        private const val TAG = "ContextOSPriority"
     }
 
     private data class VolumeChange(val original: Int, val applied: Int)
@@ -42,7 +37,10 @@ class PriorityNotificationListener : NotificationListenerService() {
         val selectedApps = preferences.getStringSet("appPackages", emptySet()).orEmpty()
         val isSelectedApp = sbn.packageName in selectedApps
         val selectedNames = if (sbn.notification.category == Notification.CATEGORY_CALL) {
-            selectedContactNames()
+            preferences.getStringSet("contactNames", emptySet())
+                .orEmpty()
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .filter(String::isNotEmpty)
         } else {
             emptySet()
         }
@@ -91,45 +89,6 @@ class PriorityNotificationListener : NotificationListenerService() {
             handler.removeCallbacks(restoreVolumes)
             handler.postDelayed(restoreVolumes, RESTORE_DELAY_MS)
         }
-    }
-
-    private fun selectedContactNames(): Set<String> {
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            Log.w(TAG, "Contacts permission is not granted; skipping contact matching.")
-            return emptySet()
-        }
-        val ids = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getStringSet("contactIds", emptySet())
-            .orEmpty()
-            .filter(String::isNotBlank)
-        if (ids.isEmpty()) return emptySet()
-
-        val names = mutableSetOf<String>()
-        val placeholders = ids.joinToString(",") { "?" }
-        try {
-            contentResolver.query(
-                ContactsContract.Contacts.CONTENT_URI,
-                arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
-                "${ContactsContract.Contacts._ID} IN ($placeholders)",
-                ids.toTypedArray(),
-                null,
-            )?.use { cursor ->
-                val nameColumn =
-                    cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
-                while (cursor.moveToNext()) {
-                    cursor.getString(nameColumn)
-                        ?.trim()
-                        ?.takeIf(String::isNotEmpty)
-                        ?.let { names.add(it.lowercase(Locale.ROOT)) }
-                }
-            }
-        } catch (_: SecurityException) {
-            Log.w(TAG, "Contacts access was revoked; skipping contact matching.")
-            return emptySet()
-        }
-        return names
     }
 
     private fun notificationText(notification: Notification): List<String> {
